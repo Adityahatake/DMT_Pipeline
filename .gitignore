@@ -1,0 +1,22 @@
+# Allowlist: ignore everything, then re-include only what belongs in the repository.
+/*
+!/.gitignore
+!/.env.example
+!/README.md
+!/CLAUDE.md
+!/requirements.txt
+!/config/
+!/docs/
+!/pipeline/
+!/tests/
+!/SOP/
+
+# Never commit, even inside allowed folders
+.env
+*.env
+*.log
+data/
+__pycache__/
+service-account*.json
+*-credentials*.json
+*.csv

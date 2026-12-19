@@ -1,0 +1,210 @@
+# Everything specific to the DTM Canada B2B mandate lives here (SOP 01/02/03 v2.0).
+# Nothing below is hard-coded in pipeline/. Change values here, not in code.
+
+[project]
+company_id_prefix = "DTM-CAN"      # SOP 01 s9.2
+contact_id_prefix = "DTM-DM"       # SOP 02 s7.2
+final_id_prefix   = "DTM-FINAL"    # SOP 03 s6.2
+
+# ---- spend caps for the TEST phase. Effective cap = min(.env value, value here). ----
+# The .env currently carries the VFX campaign totals (55.66 USD / 11591 credits); these keep DTM testing small.
+[budget]
+apify_usd      = 53.4551
+tavily_credits = 4531
+
+[sheet]
+tab              = "Sheet1"          # new tab; the pipeline never writes anywhere else
+dedupe_tabs      = ["Sheet1"]        # VFX tabs (Linkedin, X, Stage 32) are deliberately NOT compared: different client
+target           = 200                  # long-term target; first test round aims for 20 held rows
+max_per_company  = 1                    # SOP 02 s2.2 standard: 1 decision-maker per company
+dual_track_max   = 2                    # only with an explicit, evidenced dual-track judgment
+append_batch     = 8
+
+# SOP 03 s6.2 final approved schema, in this exact order.
+columns = [
+  "Final_Record_ID", "Company_ID", "Contact_ID",
+  "Company_Name", "Canonical_Website_URL", "Canadian_Location_Verified",
+  "Priority_Category", "Primary_Commercial_Opportunity", "Secondary_Commercial_Opportunity",
+  "Decision_Maker_Full_Name", "Verified_Current_Designation", "Decision_Maker_Tier",
+  "Verified_Commercial_Thesis", "Employment_Validation_Status",
+  "LinkedIn_URL", "LinkedIn_6M_Activity_Status", "LinkedIn_Channel_Status",
+  "Verified_Work_Email", "Email_Channel_Status",
+  "Commercial_Relevance_Status", "SOP03_Final_Disposition",
+]
+# Columns that may be blank in an APPROVED_FINAL row.
+optional_columns = ["Secondary_Commercial_Opportunity", "LinkedIn_URL", "LinkedIn_6M_Activity_Status", "Verified_Work_Email"]
+
+# ---- geography (SOP 01 s3: Canada only) ----
+[geo]
+country_label = "Canada"
+country_names = ["canada", "ca", "can"]
+postal_regex  = '\b[ABCEGHJKLMNPRSTVXY]\d[ABCEGHJ-NPRSTV-Z][ -]?\d[ABCEGHJ-NPRSTV-Z]\d\b'
+company_legal_hints = ["ulc", "ltée", "ltee", "s.e.n.c", "cbca", "gst/hst", "gst", "hst", "neq"]
+[geo.provinces]   # canonical name = [aliases]
+"Alberta"                   = ["ab", "alta"]
+"British Columbia"          = ["bc", "b.c."]
+"Manitoba"                  = ["mb", "man"]
+"New Brunswick"             = ["nb", "n.b.", "nouveau-brunswick"]
+"Newfoundland and Labrador" = ["nl", "newfoundland", "labrador"]
+"Nova Scotia"               = ["ns", "n.s.", "nouvelle-écosse"]
+"Ontario"                   = ["on", "ont"]
+"Prince Edward Island"      = ["pe", "pei", "p.e.i."]
+"Quebec"                    = ["qc", "que", "québec"]
+"Saskatchewan"              = ["sk", "sask"]
+"Northwest Territories"     = ["nt", "nwt"]
+"Nunavut"                   = ["nu"]
+"Yukon"                     = ["yt"]
+
+# ---- company matching ----
+[matching]
+# Words dropped when comparing company names (legal suffixes + generic words). If this empties the name, the full name is kept.
+common_words = ["ltd", "limited", "inc", "incorporated", "corp", "corporation", "llc", "llp", "gmbh", "ulc", "ltee", "ltée", "co", "company", "the", "group", "canada", "canadian"]
+skip_domains = ["linkedin.com", "facebook.com", "instagram.com", "twitter.com", "x.com", "youtube.com", "tiktok.com", "crunchbase.com",
+                "clutch.co", "goodfirms.co", "yelp.com", "yelp.ca", "wikipedia.org", "glassdoor.com", "glassdoor.ca", "indeed.com", "indeed.ca",
+                "medium.com", "github.com", "google.com", "maps.google.com", "bbb.org", "yellowpages.ca", "canada.ca", "gc.ca", "gov.on.ca",
+                "reddit.com", "pinterest.com", "apple.com", "amazon.com", "microsoft.com", "ibm.com", "oracle.com", "salesforce.com"]
+
+# ---- SOP 01 categories and opportunity types ----
+[categories]
+P1 = "Agentic AI Development & AI Workflow Automation"
+P2 = "AI Engineering & Integration / AI Implementation Consultancy"
+P3 = "Technology Consultancy & MSP with AI Capabilities"
+P4 = "AI Platform, Software & SaaS Integrating AI"
+P5 = "Recurring, Rules-Driven Operational Workflows"
+
+[opportunities]
+types = [
+  "Direct B2B Adoption Opportunity",
+  "Early Adopter / Private-Beta Pilot Participant",
+  "AI Implementation Partnership",
+  "Technology Integration Partnership",
+  "Distribution / Channel Partnership",
+  "Customer-Environment Introduction Opportunity",
+]
+
+[codes]
+sop01_reject = ["R01-NON-CANADIAN", "R02-HYPE-ONLY", "R03-EXCLUDED-MODEL", "R04-INACTIVE-ENTITY"]
+sop02_reject = ["R02-WRONG-ROLE", "R02-DEPARTED", "R02-NO-WORKFLOW-AUTHORITY", "R02-NO-CONTACT-PATH"]
+sop03_reject = ["R03-FAILED-CANADA-OR-HYPE", "R03-EMPLOYMENT-INVALID", "R03-RELEVANCE-UNSUPPORTED", "R03-NO-VERIFIED-CHANNEL"]
+
+# ---- evidence discipline (SOP 01 s7.1) ----
+[epistemic]
+tags = ["VERIFIED", "REASONABLE INFERENCE", "UNSUPPORTED ASSUMPTION"]
+min_inference_basis = 2            # a REASONABLE INFERENCE must cite >= 2 VERIFIED claims
+
+# ---- free scan: what to look for on company sites ----
+[scan]
+max_pages          = 8
+threads            = 120
+per_host_limit     = 2
+timeout_s          = 8
+max_bytes          = 700000
+page_priority = [
+  ["services", "solutions", "what-we-do", "offerings", "capabilities", "ai", "agents", "automation", "services-ia", "solutions-ia", "nos-services", "expertise"],
+  ["case-stud", "projects", "work", "clients", "portfolio", "customers", "etudes-de-cas", "projets", "references"],
+  ["about", "company", "who-we-are", "a-propos", "qui-sommes-nous", "team", "leadership", "people", "equipe", "management"],
+  ["contact", "locations", "offices", "nous-joindre", "contactez", "legal", "privacy", "terms", "mentions"],
+  ["careers", "jobs", "join", "carrieres", "emplois", "blog", "insights", "engineering"],
+]
+# Words that alone are NOT evidence (SOP 01 s2.2 anti-hype filter). Hits made only of these are flagged hype-only.
+hype_words = ["artificial intelligence", "machine learning", "digital transformation", "automation", "ai-powered", "ai powered", "innovative", "cutting-edge", "next-generation", "intelligence artificielle", "transformation numérique"]
+
+# Concrete-evidence patterns by category signal (EN + FR, Canada is bilingual). Hits are candidates only: Claude reads each one.
+[scan.evidence]
+p1_agentic    = '(?i)\b(?:agentic|multi-?agent|ai agents?|agents? ia|autonomous agents?|agent framework|llm (?:pipeline|orchestrat\w*|workflow)s?|workflow automation|ai workflows?|orchestrat\w+ (?:of )?(?:ai|llm|agents?))\b'
+p2_engineering = '(?i)\b(?:custom ai (?:solutions?|development|engineering)|ai (?:engineering|integration|implementation|consulting|consultancy|deployment)|(?:deploy|build|integrat|implement)\w* (?:ai|llm|machine learning|generative)\b[^.]{0,60}(?:clients?|enterprise|production)|applied ai|mlops|rag (?:system|pipeline|solution)s?|int[ée]gration (?:d.|de l.)ia|d[ée]veloppement (?:d.|de l.)ia)'
+p3_msp        = '(?i)\b(?:managed (?:ai|cloud|it|security) services?|managed service provider|msp\b|intelligent automation|ai (?:practice|center of excellence|advisory)|digital transformation (?:practice|program)|services g[ée]r[ée]s)\b'
+p4_software   = '(?i)\b(?:ai[- ](?:powered|enabled|driven|assistant|copilot|features?)|generative ai|llm[- ](?:powered|based)|machine learning (?:model|platform|pipeline)s?|our (?:platform|product) (?:uses|leverages|integrates)\b[^.]{0,40}(?:ai|llm|machine learning)|qa automation|test automation|ci/?cd|release (?:management|governance))\b'
+p5_workflow   = '(?i)\b(?:reconcil\w+|invoice (?:processing|verification|matching)|bookkeeping|compliance (?:checks?|monitoring|reporting|workflows?)|regulatory (?:reporting|filings?)|kyc|aml|client onboarding|due diligence|audit (?:trail|workflow)|recurring (?:reports?|briefings?)|intelligence (?:reports?|briefings?)|approval (?:workflows?|process)|exception (?:handling|management)|conformit[ée]|r[ée]conciliation|facturation)\b'
+# Workflow-substance words. A [VERIFIED] workflow quote with none of these is escalated as DEFECT_HYPE_OVERREACH.
+workflow_terms = '(?i)(?:agent|pipeline|workflow|orchestrat|integrat|implement|deploy|engineer|build|built|develop|managed|compliance|onboarding|reconcil|invoice|audit|approval|review|qa\b|testing|release|client|production|processus|flux de travail|déploiement|conformité|intégration)'
+
+# ---- discovery ----
+[discover]
+max_places_per_search = 20
+stop_after_no_new     = 12
+maps_actor            = "compass~crawler-google-places"
+maps_usd_per_place    = 0.005
+cities = ["Toronto", "Vancouver", "Montréal", "Calgary", "Ottawa", "Edmonton", "Waterloo", "Kitchener", "Winnipeg", "Halifax", "Québec", "Victoria", "Mississauga", "Hamilton", "London Ontario", "Saskatoon", "Regina", "Fredericton"]
+# Plain trade terms first (they beat evidence-keyword searches in the reference pipeline). {city} is substituted.
+maps_terms = [
+  "AI consulting {city}", "AI development company {city}", "AI automation agency {city}", "machine learning consultancy {city}",
+  "managed IT services provider {city}", "software development company {city}", "SaaS company {city}", "QA testing services {city}",
+  "bookkeeping and accounting firm {city}", "compliance consulting {city}", "research and intelligence firm {city}",
+]
+french_cities = ["Montréal", "Québec", "Gatineau", "Laval", "Sherbrooke"]    # French terms only run for these
+maps_terms_fr = [
+  "consultation en intelligence artificielle {city}", "agence d'automatisation {city}", "société de développement logiciel {city}", "services informatiques gérés {city}",
+]
+tavily_queries = [
+  "Canadian agentic AI company {city}", "AI implementation consultancy Canada {city}", "Canadian AI engineering firm custom LLM solutions {city}",
+  "managed service provider AI practice Canada {city}", "Canadian SaaS company AI features engineering team {city}",
+  "AI automation agency {city}", "AI consulting firm {city}", "custom AI agent development company {city}", "machine learning consultancy {city}", "LLM integration services {city}", "AI software development company {city} Canada",
+  "boutique AI studio {city}", "AI automation for small business {city}", "n8n Zapier automation agency {city}", "voice AI agent agency {city}", "OpenAI Claude integration consultant {city}", "RPA and AI process automation company {city}",
+  "managed service provider {city}", "software development company {city}", "SaaS company {city} engineering team", "IT consulting firm {city}", "business process automation software company {city}", "Microsoft Dynamics Power Platform partner {city}", "ERP implementation consultancy {city}", "data engineering consultancy {city}",
+  "cybersecurity managed services {city}", "web application development agency {city}", "CRM implementation partner Salesforce HubSpot {city}", "systems integrator {city}", "digital transformation consultancy {city}", "cloud consulting AWS Azure partner {city}", "IT outsourcing company {city}",
+  "software consulting firm {city}", "custom software company {city} founder", "app development studio {city}", "DevOps consulting {city}", "Microsoft 365 Copilot partner {city}", "NetSuite SAP implementation partner {city}", "data analytics consultancy {city}", "IT services company {city} CEO",
+  "AI development company {city} founder CEO", "generative AI consulting {city}", "chatbot development company {city}", "workflow automation consultant {city} Zapier Make n8n", "Power Automate Power Apps consultant {city}", "AI transformation advisory {city}", "intelligent automation company {city}", "AI startup {city} team",
+  "Canadian AI workflow automation company", "AI consultancy member directory Canada", "Canadian technology consultancy AI automation practice",
+]
+
+# ---- SOP 02 tiers (verbatim designations) ----
+[tiers.t1]
+label = "Tier 1 Executive"
+designations = ["Founder", "Co-Founder", "Chief Executive Officer", "Chief Technology Officer", "Chief AI Officer", "Chief Operating Officer", "President", "Owner", "Co-Owner", "Managing Director", "Managing Partner"]
+priorities = ["P1", "P2", "P3", "P4", "P5"]
+opportunities = ["Direct B2B Adoption Opportunity", "Early Adopter / Private-Beta Pilot Participant", "AI Implementation Partnership", "Technology Integration Partnership", "Distribution / Channel Partnership", "Customer-Environment Introduction Opportunity"]
+[tiers.t2]
+label = "Tier 2 AI Eng & Impl"
+designations = ["VP of AI", "Head of AI", "Head of AI Engineering", "Director of AI Engineering", "Head of Agentic AI", "Head of Agentic Engineering", "Head of Applied AI", "Head of AI Solutions", "Director of AI Solutions", "Head of AI Implementation", "Head of AI Integration", "Head of AI Automation", "Head of Automation", "Head of AI Consulting"]
+priorities = ["P1", "P2", "P3", "P4"]
+opportunities = ["Early Adopter / Private-Beta Pilot Participant", "Direct B2B Adoption Opportunity", "AI Implementation Partnership", "Technology Integration Partnership"]
+[tiers.t3]
+label = "Tier 3 Eng & Tech"
+designations = ["VP of Engineering", "Head of Engineering", "Director of Engineering", "Head of Technology", "Head of Solutions Architecture", "Head of Product", "Head of Digital Transformation", "Head of Quality Assurance"]
+priorities = ["P2", "P3", "P4"]
+opportunities = ["Direct B2B Adoption Opportunity", "Early Adopter / Private-Beta Pilot Participant", "Technology Integration Partnership"]
+[tiers.t4]
+label = "Tier 4 Partnerships"
+designations = ["Head of Technology Partnerships", "Head of Strategic Partnerships", "Head of Alliances", "Director of Technology Alliances", "Head of Professional Services", "Head of Implementation"]
+priorities = ["P2", "P3", "P4"]
+opportunities = ["AI Implementation Partnership", "Technology Integration Partnership", "Distribution / Channel Partnership", "Customer-Environment Introduction Opportunity"]
+[tiers.t5]
+label = "Tier 5 Ops & Workflow"
+designations = ["VP of Operations", "Head of Operations", "Head of Business Process Automation", "Head of Operational Excellence", "Head of Research", "Head of Intelligence", "Head of Finance", "Financial Controller"]
+priorities = ["P3", "P4", "P5"]
+opportunities = ["Direct B2B Adoption Opportunity", "Early Adopter / Private-Beta Pilot Participant"]
+
+[roles]
+# Same-title synonyms only (never a loosening). Applied before matching designations.
+synonyms = { "chief executive officer" = ["ceo", "pdg", "président-directeur général", "chef de la direction"], "chief technology officer" = ["cto", "chef de la technologie", "directeur de la technologie", "directrice de la technologie"], "chief operating officer" = ["coo", "chef de l'exploitation"], "chief ai officer" = ["caio", "chief artificial intelligence officer", "chef de l'intelligence artificielle"], "co-founder" = ["cofounder", "co founder", "cofondateur", "cofondatrice", "co-fondateur", "co-fondatrice"], "founder" = ["fondateur", "fondatrice"], "vp of" = ["vice president of", "vice president", "vp", "vice-président", "vice-présidente"] }
+# SOP 02 s6 Gate 1: junior / IC / unrelated functions are rejected (R02-WRONG-ROLE).
+wrong_role = '(?i)\b(?:intern|assistant|coordinator|student|trainee|junior|recruit\w*|talent|hr\b|human resources|sales|business development|account (?:manager|executive)|marketing|designer|developer|engineer(?!ing (?:manager|lead))|analyst|consultant|advisor|adviser|board member|retired)\b'
+# Senior titles NOT on the SOP list (president, owner, MD ...): the SOP is silent, so these go to a human instead of passing or failing.
+senior_unlisted = '(?i)\b(?:president|owner|managing director|partner|principal|chief [a-z ]+ officer|general manager|vp|vice president|head of|director)\b'
+
+# ---- SOP 02/03 statuses ----
+[status]
+sop01_pass = "PASS_TO_SOP02"
+sop02_pass = "PASS_TO_SOP03"
+li_activity = ["CONFIRMED_ACTIVE_6M", "UNVERIFIED_ACTIVITY", "CONFIRMED_INACTIVE_OR_STALE"]
+li_eligibility = ["LINKEDIN_ELIGIBLE", "LINKEDIN_INELIGIBLE"]
+email_candidate = ["EMAIL_CANDIDATE_FOUND", "EMAIL_UNAVAILABLE"]
+employment = ["EMP_VERIFIED", "EMP_DISCREPANCY", "EMP_INVALID"]
+li_channel = ["LI_APPROVED_ACTIVE_6M", "LI_APPROVED_UNVERIFIED_ACTIVITY", "LI_NOT_ELIGIBLE"]
+email_channel = ["EMAIL_VERIFIED_VALID", "EMAIL_CATCHALL_OR_UNVERIFIED", "EMAIL_INVALID_OR_MISSING"]
+relevance = ["RELEVANCE_CONFIRMED", "RELEVANCE_WEAK_OR_UNSUPPORTED"]
+disposition = ["APPROVED_FINAL", "REJECT_FINAL", "ESCALATE_HUMAN_QC"]
+freemail = ["gmail.com", "yahoo.com", "yahoo.ca", "hotmail.com", "outlook.com", "live.com", "icloud.com", "aol.com", "proton.me", "protonmail.com", "msn.com", "rogers.com", "bell.net", "sympatico.ca", "shaw.ca", "telus.net"]
+
+# ---- owner-finding actors (read each actor's CURRENT input schema and price before the first paid run) ----
+[owners]
+google_actor        = "apify~google-search-scraper"
+google_usd_per_query = 0.005
+leads_actor         = "microworlds~leads-finder"
+leads_usd_per_lead  = 0.003
+leads_employee_ranges = ["1-10", "11-20", "21-50", "51-100", "101-200", "201-500"]
+# Field names the leads-finder actor returns (checked defensively; blank when absent).
+leads_fields = { first = "first_name", last = "last_name", title = "title", email = "email", email_status = "domain_is_catchall", linkedin = "linkedin_url", country = "country", company_domain = "organization_primary_domain", city = "city" }
+# Map the provider's email status text to SOP 03 channel statuses. Anything unlisted is treated as unverified.
+leads_email_valid_values = ["validated", "valid", "verified"]
